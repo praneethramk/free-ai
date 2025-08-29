@@ -1,0 +1,104 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String?  @unique
+  createdAt     DateTime @default(now())
+  plan          Plan     @default(FREE)
+  consentAds    Boolean  @default(true)
+  region        String?
+  sessions      Session[]
+  conversations Conversation[]
+  adEvents      AdEvent[]
+  tokenLedgers  TokenLedger[]
+}
+
+enum Plan { 
+  FREE 
+  PRO 
+  ENTERPRISE 
+}
+
+model Session {
+  id            String   @id @default(cuid())
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id])
+  ipHash        String?
+  uaHash        String?
+  createdAt     DateTime @default(now())
+  tokenLedgers  TokenLedger[]
+  adEvents      AdEvent[]
+}
+
+model Conversation {
+  id            String   @id @default(cuid())
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id])
+  title         String
+  modelKey      String   // e.g., "gpt-4o-mini", "claude-3-5-sonnet", "gemini-1.5-pro"
+  createdAt     DateTime @default(now())
+  messages      Message[]
+  tokenLedgers  TokenLedger[]
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  role           String   // user|assistant|system
+  content        Json
+  tokensIn       Int      @default(0)
+  tokensOut      Int      @default(0)
+  createdAt      DateTime @default(now())
+}
+
+model TokenLedger {
+  id             String   @id @default(cuid())
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id])
+  sessionId      String
+  session        Session  @relation(fields: [sessionId], references: [id])
+  conversationId String?
+  conversation   Conversation? @relation(fields: [conversationId], references: [id])
+  provider       String   // openai|anthropic|google
+  modelKey       String
+  tokensIn       Int
+  tokensOut      Int
+  costUSD        Decimal  @db.Decimal(10,5)
+  latencyMs      Int
+  createdAt      DateTime @default(now())
+}
+
+model AdEvent {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  sessionId  String
+  session    Session  @relation(fields: [sessionId], references: [id])
+  slot       String   // leaderboard|sidebar|inline|interstitial
+  type       String   // impression|viewable|quartile25|quartile50|quartile75|complete|click
+  campaignId String?
+  metadata   Json
+  createdAt  DateTime @default(now())
+}
+
+model Policy {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       Json
+  updatedAt   DateTime @updatedAt
+}
